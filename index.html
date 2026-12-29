@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAMZI Bench</title>
+<meta name="description" content="Interactive simulator for a ring-assisted Mach-Zehnder interferometer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='13' r='9' fill='none' stroke='%232F7FD4' stroke-width='4'/%3E%3Cpath d='M2 28H30' stroke='%2333475A' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts/fonts.css">
+
+<style>
+/* ---------- tokens: single light theme by choice ---------- */
+:root{
+  --ground:#EDF0F3; --surface:#FFFFFF; --raised:#F6F8FA;
+  --ink:#16212A; --ink-2:#33475A; --muted:#5E7383; --line:#D3DBE2;
+  --accent:#0E9C8C; --accent-ink:#FFFFFF;
+  --over:#2F7FD4; --crit:#8A5AD6; --under:#D9534A;
+  --over-wash:rgba(47,127,212,.12); --crit-wash:rgba(138,90,214,.12);
+  --under-wash:rgba(217,83,74,.12);
+  --grid:rgba(94,115,131,.20); --axis:rgba(94,115,131,.55);
+  --shadow:0 1px 2px rgba(16,33,45,.06),0 8px 24px rgba(16,33,45,.06);
+  --r:10px;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,.lbl{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif}
+.mono,.val,input[type=number]{font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:288px minmax(0,1fr);min-height:100vh}
+@media(max-width:900px){.app{grid-template-columns:1fr}}
+
+/* ---------- control rail ---------- */
+.rail{
+  background:var(--surface);border-right:1px solid var(--line);
+  padding:18px 16px 32px;display:flex;flex-direction:column;gap:18px;
+  position:sticky;top:0;height:100vh;overflow-y:auto
+}
+@media(max-width:900px){.rail{position:static;height:auto;border-right:0;
+  border-bottom:1px solid var(--line)}}
+.brand{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.brand h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.brand .sub{font-size:11.5px;color:var(--muted);letter-spacing:.04em;
+  text-transform:uppercase}
+.group{display:flex;flex-direction:column;gap:11px}
+.group>.lbl{font-size:11px;font-weight:600;letter-spacing:.10em;
+  text-transform:uppercase;color:var(--muted);
+  padding-bottom:6px;border-bottom:1px solid var(--line)}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center}
+.ctl .name{font-size:12.5px;color:var(--ink-2)}
+.ctl .val{font-size:12.5px;font-weight:500;color:var(--ink)}
+.ctl input[type=range]{grid-column:1/-1;width:100%;margin:0;accent-color:var(--accent);
+  height:18px;cursor:ew-resize}
+.ctl .hint{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:-2px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);
+  outline-offset:2px}
+
+.seg{display:flex;background:var(--raised);border:1px solid var(--line);
+  border-radius:8px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink-2);
+  font:600 12px/1 "IBM Plex Sans Condensed",sans-serif;letter-spacing:.03em;
+  padding:8px 4px;border-radius:6px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.presets button{border:1px solid var(--line);background:var(--raised);
+  color:var(--ink-2);border-radius:7px;padding:8px 6px;cursor:pointer;
+  font:600 11.5px/1.25 "IBM Plex Sans Condensed",sans-serif;letter-spacing:.02em}
+.presets button:hover{border-color:var(--accent);color:var(--ink)}
+.presets button.wide{grid-column:1/-1}
+
+/* ---------- main ---------- */
+.main{padding:18px 20px 40px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--shadow)}
+.card>header{display:flex;align-items:baseline;justify-content:space-between;
+  gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.card h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.03em}
+.card .note{font-size:11.5px;color:var(--muted)}
+
+/* regime banner */
+.regime{display:flex;align-items:center;gap:14px;padding:12px 16px;
+  border-radius:var(--r);border:1px solid var(--line);
+  background:var(--surface);box-shadow:var(--shadow)}
+.regime .dot{width:11px;height:11px;border-radius:50%;flex:none}
+.regime .name{font:700 15px/1 "IBM Plex Sans Condensed",sans-serif;
+  letter-spacing:.04em;text-transform:uppercase}
+.regime .why{font-size:12.5px;color:var(--ink-2);min-width:0}
+.regime .rel{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+@media(max-width:600px){.regime{flex-wrap:wrap;gap:8px 12px}
+  .regime .why{flex-basis:100%}.regime .rel{margin-left:0;white-space:normal}}
+.is-over{--rc:var(--over);--rw:var(--over-wash)}
+.is-crit{--rc:var(--crit);--rw:var(--crit-wash)}
+.is-under{--rc:var(--under);--rw:var(--under-wash)}
+.regime{background:var(--rw);border-color:var(--rc)}
+.regime .dot{background:var(--rc)}
+.regime .name{color:var(--rc)}
+
+/* schematic */
+.schem{padding:6px 10px 10px}
+.schem svg{width:100%;height:auto;display:block}
+
+/* stat strip */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));
+  gap:1px;background:var(--line);border-radius:var(--r);overflow:hidden;
+  border:1px solid var(--line)}
+.stat{background:var(--surface);padding:9px 11px;display:flex;
+  flex-direction:column;gap:2px;min-width:0}
+.stat .k{font-size:10.5px;letter-spacing:.05em;font-weight:600;
+  color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .v{font-family:"IBM Plex Mono",monospace;font-size:14px;font-weight:500;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat .u{font-size:10.5px;color:var(--muted);font-weight:400}
+.stat.good .v{color:var(--accent)}
+.stat.warn .v{color:var(--under)}
+
+/* plots */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px}
+.plot{position:relative;width:100%;aspect-ratio:16/10;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);
+  padding:0 14px 11px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;
+  margin-right:5px;vertical-align:middle}
+footer{color:var(--muted);font-size:11.5px;padding:0 2px}
+footer a{color:inherit}
+footer code{font-family:"IBM Plex Mono",monospace;font-size:11px}
+@media (prefers-reduced-motion:no-preference){
+  .regime,.stat .v{transition:color .18s ease,background-color .18s ease,
+    border-color .18s ease}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+<!-- ============================ CONTROL RAIL ============================ -->
+<aside class="rail">
+  <div class="brand">
+    <h1>RAMZI Bench</h1>
+    <span class="sub">ring-assisted MZI</span>
+  </div>
+
+  <div class="group">
+    <span class="lbl">Topology</span>
+    <div class="seg" role="group" aria-label="Topology">
+      <button id="topo-sr"  aria-pressed="true">Single ring</button>
+      <button id="topo-pp"  aria-pressed="false">Push–pull</button>
+    </div>
+    <div class="presets">
+      <button data-preset="under">Under-coupled</button>
+      <button data-preset="crit">Critical</button>
+      <button data-preset="over">Over-coupled</button>
+      <button data-preset="sweet">Sweet spot</button>
+      <button data-preset="bw" class="wide">Design for 30 GHz</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <span class="lbl">Coupler &amp; loss</span>
+    <div class="ctl">
+      <span class="name">Self-coupling <em>r</em></span><span class="val" id="v-r"></span>
+      <input type="range" autocomplete="off" id="s-r" min="0.400" max="0.9990" step="0.0005">
+      <span class="hint" id="h-r"></span>
+    </div>
+    <div class="ctl">
+      <span class="name">Propagation loss</span><span class="val" id="v-loss"></span>
+      <input type="range" autocomplete="off" id="s-loss" min="0.2" max="20" step="0.1">
+      <span class="hint" id="h-a"></span>
+    </div>
+  </div>
+
+  <div class="group">
+    <span class="lbl">Ring geometry</span>
+    <div class="seg" role="group" aria-label="Resonance anchoring">
+      <button id="trim-on"  aria-pressed="true">Trim to λ₀</button>
+      <button id="trim-off" aria-pressed="false">Free-running</button>
+    </div>
+    <div class="ctl"><span class="hint" id="h-trim"></span></div>
+    <div class="ctl">
+      <span class="name">Radius <em>R</em></span><span class="val" id="v-R"></span>
+      <input type="range" autocomplete="off" id="s-R" min="2" max="40" step="0.01">
+    </div>
+    <div class="ctl">
+      <span class="name">Effective index</span><span class="val" id="v-neff"></span>
+      <input type="range" autocomplete="off" id="s-neff" min="1.6" max="3.2" step="0.001">
+    </div>
+    <div class="ctl">
+      <span class="name">Group index</span><span class="val" id="v-ng"></span>
+      <input type="range" autocomplete="off" id="s-ng" min="2.0" max="5.5" step="0.01">
+    </div>
+  </div>
+
+  <div class="group">
+    <span class="lbl">Drive</span>
+    <div class="ctl">
+      <span class="name">Ring detuning <em>φ</em></span><span class="val" id="v-phi"></span>
+      <input type="range" autocomplete="off" id="s-phi" min="-1.2" max="1.2" step="0.001">
+      <span class="hint" id="h-phi"></span>
+    </div>
+    <div class="ctl" id="ref-ctls">
+      <span class="name">Reference arm |A|</span><span class="val" id="v-A"></span>
+      <input type="range" autocomplete="off" id="s-A" min="0.05" max="1" step="0.005">
+      <span class="name">Reference phase θ</span><span class="val" id="v-th"></span>
+      <input type="range" autocomplete="off" id="s-th" min="-3.1416" max="3.1416" step="0.005">
+    </div>
+  </div>
+</aside>
+
+<!-- ================================ MAIN ================================ -->
+<main class="main">
+  <div class="regime" id="regime">
+    <span class="dot"></span>
+    <span class="name" id="rg-name"></span>
+    <span class="why"  id="rg-why"></span>
+    <span class="rel"  id="rg-rel"></span>
+  </div>
+
+  <section class="card">
+    <header>
+      <h2 id="schem-title"></h2>
+      <span class="note" id="schem-note"></span>
+    </header>
+    <div class="schem" id="schem"></div>
+  </section>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="grid">
+    <section class="card">
+      <header><h2>Ring amplitude and phase</h2>
+        <span class="note">one free spectral range</span></header>
+      <canvas class="plot" id="p-ring"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--muted)"></i>|t|² amplitude</span>
+        <span><i style="background:var(--rc,var(--over))"></i>ψ excess phase</span>
+        <span><i style="background:var(--accent)"></i>operating point</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <header><h2>Ring spectrum</h2>
+        <span class="note" id="rs-note"></span></header>
+      <canvas class="plot" id="p-ringspec"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--muted)"></i>|t|² through port</span>
+        <span><i style="background:var(--over)"></i>accumulated phase</span>
+        <span id="rs-wind"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <header><h2>Locus of t(φ)</h2>
+        <span class="note">does the circle enclose the origin?</span></header>
+      <canvas class="plot" id="p-locus"></canvas>
+      <div class="legend"><span id="lg-wind"></span></div>
+    </section>
+
+    <section class="card">
+      <header><h2>Modulator transfer</h2>
+        <span class="note">output vs applied ring phase</span></header>
+      <canvas class="plot" id="p-transfer"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--over)"></i>bar</span>
+        <span><i style="background:var(--under)"></i>cross</span>
+        <span><i style="background:var(--muted)"></i>plain MZI, same drive</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <header><h2>Spectrum</h2><span class="note" id="spec-note"></span></header>
+      <canvas class="plot" id="p-spec"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--over)"></i>bar</span>
+        <span><i style="background:var(--under)"></i>cross</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <header><h2>Amplitude vs phase modulation</h2>
+        <span class="note">what fraction of the response is parasitic AM</span></header>
+      <canvas class="plot" id="p-ampm"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--under)"></i>AM fraction</span>
+        <span><i style="background:var(--over)"></i>|dψ/dφ| enhancement</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <header><h2>Design sweep</h2>
+        <span class="note">enhancement and loss as r varies</span></header>
+      <canvas class="plot" id="p-design"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--over)"></i>enhancement E</span>
+        <span><i style="background:var(--under)"></i>insertion loss</span>
+        <span><i style="background:var(--crit)"></i>critical coupling</span>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    All-pass ring <code>t(φ) = (r − αe<sup>−jφ</sup>)/(1 − rαe<sup>−jφ</sup>)</code>,
+    balanced MZI with ideal 3 dB couplers. See the
+    <a id="guide-link" href="RAMZI_Bench_Guide.md">guide</a> for the equations.
+  </footer>
+</main>
+</div>
+
+<script>
+"use strict";
+const C0 = 299792458, PI = Math.PI;
+const S = { topo:"sr", r:0.903, loss:3.0, R:10, neff:2.35, ng:4.30,
+            phi:0.10, A:0.90, th:1.5708, lam0:1.55e-6, trim:true };
+
+/* ------------------------------- physics ------------------------------- */
+const alphaOf = s => Math.exp(-(s.loss*100/(20*Math.LOG10E)) * Lring(s));
+const Lring   = s => 2*PI*s.R*1e-6;
+
+function tRing(phi, r, a){                       // complex t = [re, im]
+  const c=Math.cos(phi), s=Math.sin(phi);
+  const nr=r-a*c, ni=a*s, dr=1-r*a*c, di=r*a*s, d2=dr*dr+di*di;
+  return [(nr*dr+ni*di)/d2, (ni*dr-nr*di)/d2];
+}
+const Tring = (phi,r,a) =>
+  (a*a - 2*r*a*Math.cos(phi) + r*r)/(1 - 2*r*a*Math.cos(phi) + r*r*a*a);
+
+/* Excess phase on the CONTINUOUS branch, valid on [-pi, pi].
+   Under-coupled (r>a): principal atan2 is already continuous -> bounded.
+   Over/critical (r<=a): the numerator's locus encircles the origin, so the
+   branch needs +2pi for phi<0 -- that jump IS the 2pi winding.            */
+function psi(phi, r, a){
+  const s=Math.sin(phi), c=Math.cos(phi);
+  const t1=Math.atan2(a*s, r-a*c), t2=Math.atan2(r*a*s, 1-r*a*c);
+  return (r>a) ? t1-t2 : t1 + (phi<0 ? 2*PI : 0) - PI - t2;
+}
+function dpsi(phi, r, a){
+  const c=Math.cos(phi), ra=r*a;
+  return a*(a-r*c)/(a*a-2*a*r*c+r*r) - ra*(ra-c)/(ra*ra-2*ra*c+1);
+}
+function maxExcursion(r,a){
+  if (r<=a) return PI;
+  const t0=(r-a)/(1-r*a), tp=(r+a)/(1+r*a);
+  const xc=(t0+tp)/2, R=(tp-t0)/2;
+  return Math.asin(Math.min(1,Math.max(-1,R/xc)));
+}
+/* smallest phi0 with |psi| = pi/2 -- the detuning a full pi swing needs */
+function findPhi0(r,a){
+  if (maxExcursion(r,a) < PI/2 - 1e-9) return null;
+  let lo=1e-9, hi=PI-1e-9;
+  if (Math.abs(psi(hi,r,a)) < PI/2) return null;
+  for(let i=0;i<80;i++){ const m=(lo+hi)/2;
+    (Math.abs(psi(m,r,a)) < PI/2) ? lo=m : hi=m; }
+  return (lo+hi)/2;
+}
+const finesse = (r,a) => PI*Math.sqrt(r*a)/(1-r*a);
+
+function derive(s){
+  const a=alphaOf(s), L=Lring(s), r=s.r;
+  const dt=s.ng*L/C0, f0=C0/s.lam0;
+  const FSRnm=s.lam0*s.lam0/(s.ng*L)*1e9;
+  /* Where the comb actually sits.
+     The round trip holds n_eff*L/lambda0 wavelengths; only the FRACTIONAL part
+     matters, because a whole extra wavelength just moves you to the next
+     longitudinal mode. That fraction is the detuning at lambda0:
+         det(lambda0) = 2*pi * frac
+     Dropping it pins a resonance to lambda0 no
+     matter what the geometry is. Keeping it lets radius and n_eff slide the
+     comb, as they physically must.
+     Note the spacing uses n_g and the order uses n_eff -- they differ under
+     dispersion, so the nearest resonance is at lambda0 + FSR*frac, NOT at
+     n_eff*L/m (which is the dispersion-free answer). */
+  const ordAbs=s.neff*L/s.lam0;
+  const mOrder=Math.round(ordAbs);
+  const fracOrd=ordAbs-mOrder;                       /* in [-0.5, 0.5] */
+  const detOffset=s.trim ? 0 : 2*PI*fracOrd;
+  const lamRes=s.lam0*1e9 + (s.trim ? 0 : FSRnm*fracOrd);
+  const tauF=-dt/Math.log(r*a), tauP=tauF/2;
+  const phi0=findPhi0(r,a);
+  const T0=phi0!==null?Tring(phi0,r,a):NaN, t0=Math.sqrt(T0);
+  const Tmin=Math.pow((a-r)/(1-r*a),2);
+  const reg = Math.abs(r-a)<2e-4 ? "crit" : (r<a ? "over" : "under");
+  return { a,L,r,dt,f0,tauP, reg,
+    kappa2:1-r*r, ratio:r/a, Tmin,
+    FSRhz:1/dt, FSRnm,
+    mOrder, fracOrd, detOffset, lamRes,
+    F:finesse(r,a), Q:2*PI*f0*tauP, f3dB:1/(2*PI*tauP),
+    phi0, T0, E:phi0!==null?PI/(2*phi0):NaN,
+    IL:phi0!==null?-10*Math.log10(T0):NaN,
+    ER:phi0!==null?10*Math.log10(Math.pow((1+t0)/Math.max(1-t0,1e-30),2)):NaN,
+    tg:Math.abs(dpsi(0,r,a))*dt,
+    dneff:phi0!==null?phi0*s.lam0/(2*PI*L):NaN,
+    dneffPlain:(PI/2)*s.lam0/(2*PI*L),
+    swing:2*maxExcursion(r,a) };
+}
+
+/* MZI ports. Push-pull uses the exact identity T_bar = |A|^2 sin^2(arg t),
+   which also pins the output phase -> chirp-free. Single ring interferes the
+   ring against a fixed reference arm.                                      */
+function ports(phi, s, d){
+  if (s.topo==="pp"){
+    const t=tRing(phi,d.r,d.a), m2=t[0]*t[0]+t[1]*t[1], P=Math.atan2(t[1],t[0]);
+    return [m2*Math.sin(P)*Math.sin(P), m2*Math.cos(P)*Math.cos(P)];
+  }
+  const t=tRing(phi,d.r,d.a);
+  const ar=s.A*Math.cos(s.th), ai=s.A*Math.sin(s.th);
+  const br=t[0]-ar, bi=t[1]-ai, cr=t[0]+ar, ci=t[1]+ai;
+  return [(br*br+bi*bi)/4,(cr*cr+ci*ci)/4];
+}
+const plainMZI = dphi => Math.pow(Math.sin(dphi/2),2);
+
+/* ------------------------------- plotting ------------------------------ */
+function css(n){ return getComputedStyle(document.body).getPropertyValue(n).trim(); }
+
+function setupCanvas(cv){
+  const dpr=Math.min(2.5,window.devicePixelRatio||1);
+  const w=cv.clientWidth, h=cv.clientHeight;
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  const g=cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,w,h);
+  return {g,w,h};
+}
+function Axes(g,w,h,o){
+  const m={l:o.l??46,r:o.r??46,t:o.t??10,b:o.b??28};
+  const X=v=>m.l+(v-o.x0)/(o.x1-o.x0)*(w-m.l-m.r);
+  const Y=v=>h-m.b-(v-o.y0)/(o.y1-o.y0)*(h-m.t-m.b);
+  const Y2=o.y2!=null?(v=>h-m.b-(v-o.y2[0])/(o.y2[1]-o.y2[0])*(h-m.t-m.b)):null;
+  g.strokeStyle=css("--grid"); g.lineWidth=1; g.font='10px "IBM Plex Mono",monospace';
+  g.fillStyle=css("--muted");
+  (o.xticks||[]).forEach(t=>{ const x=X(t.v)+.5;
+    g.beginPath(); g.moveTo(x,m.t); g.lineTo(x,h-m.b); g.stroke();
+    g.textAlign="center"; g.textBaseline="top"; g.fillText(t.l,x,h-m.b+6); });
+  (o.yticks||[]).forEach(t=>{ const y=Y(t.v)+.5;
+    g.beginPath(); g.moveTo(m.l,y); g.lineTo(w-m.r,y); g.stroke();
+    g.textAlign="right"; g.textBaseline="middle"; g.fillText(t.l,m.l-6,y); });
+  if(Y2&&o.y2ticks){ g.textAlign="left";
+    o.y2ticks.forEach(t=>g.fillText(t.l,w-m.r+6,Y2(t.v))); }
+  g.strokeStyle=css("--axis");
+  g.beginPath(); g.moveTo(m.l,h-m.b+.5); g.lineTo(w-m.r,h-m.b+.5); g.stroke();
+  return {X,Y,Y2,m};
+}
+function line(g,pts,color,width,dash){
+  g.save(); g.strokeStyle=color; g.lineWidth=width||2;
+  g.lineJoin="round"; g.lineCap="round"; if(dash)g.setLineDash(dash);
+  g.beginPath(); let up=true;
+  for(const p of pts){ if(!isFinite(p[1])){up=true;continue;}
+    up?g.moveTo(p[0],p[1]):g.lineTo(p[0],p[1]); up=false; }
+  g.stroke(); g.restore();
+}
+function dot(g,x,y,c,rad){ g.save(); g.fillStyle=c; g.beginPath();
+  g.arc(x,y,rad||4,0,7); g.fill(); g.restore(); }
+function label(g,x,y,txt,c,align){ g.save(); g.fillStyle=c;
+  g.font='600 10.5px "IBM Plex Sans Condensed",sans-serif';
+  g.textAlign=align||"left"; g.textBaseline="middle"; g.fillText(txt,x,y); g.restore(); }
+
+const PIT = [{v:-PI,l:"−π"},{v:-PI/2,l:"−π/2"},{v:0,l:"0"},
+             {v:PI/2,l:"π/2"},{v:PI,l:"π"}];
+
+/* --------------------------------- draws -------------------------------- */
+function drawRing(d){
+  const cv=document.getElementById("p-ring"); const {g,w,h}=setupCanvas(cv);
+  const A=Axes(g,w,h,{x0:-PI,x1:PI,y0:0,y1:1.05,y2:[-PI,PI],
+    xticks:PIT, yticks:[{v:0,l:"0"},{v:.5,l:"0.5"},{v:1,l:"1.0"}],
+    y2ticks:[{v:-PI,l:"−π"},{v:0,l:"0"},{v:PI,l:"π"}]});
+  const N=1400, amp=[], ph=[];
+  for(let i=0;i<=N;i++){ const p=-PI+2*PI*i/N;
+    amp.push([A.X(p),A.Y(Tring(p,d.r,d.a))]);
+    const y=psi(p,d.r,d.a);
+    ph.push([A.X(p), Math.abs(y)>PI+1e-9?NaN:A.Y2(y)]); }
+  /* the pi/2 band a full MZI swing has to reach */
+  g.save(); g.fillStyle=css("--accent"); g.globalAlpha=.07;
+  g.fillRect(A.m.l,A.Y2(PI/2),w-A.m.l-A.m.r,A.Y2(-PI/2)-A.Y2(PI/2)); g.restore();
+  line(g,[[A.m.l,A.Y2(PI/2)],[w-A.m.r,A.Y2(PI/2)]],css("--accent"),1,[3,3]);
+  line(g,[[A.m.l,A.Y2(-PI/2)],[w-A.m.r,A.Y2(-PI/2)]],css("--accent"),1,[3,3]);
+  line(g,amp,css("--muted"),1.6);
+  line(g,ph,css("--"+d.reg),2.4);
+  if(d.phi0!==null) [-1,1].forEach(s=>{
+    const x=A.X(s*d.phi0);
+    line(g,[[x,A.m.t],[x,h-A.m.b]],css("--accent"),1,[2,3]);
+    dot(g,x,A.Y2(psi(s*d.phi0,d.r,d.a)),css("--accent"),3.5); });
+  const x=A.X(S.phi);
+  line(g,[[x,A.m.t],[x,h-A.m.b]],css("--ink"),1.4);
+  dot(g,x,A.Y(Tring(S.phi,d.r,d.a)),css("--ink"),4);
+  label(g,w-A.m.r-6,A.m.t+10,"swing "+(d.swing/PI).toFixed(2)+"π",css("--"+d.reg),"right");
+}
+
+function drawRingSpec(d){
+  const cv=document.getElementById("p-ringspec"); const {g,w,h}=setupCanvas(cv);
+  const nm=d.FSRnm, lam=S.lam0*1e9, NP=3;          /* show NP free spectral ranges */
+  const half=NP*nm/2;
+  /* phase accumulated over several periods: psi() is the continuous branch on
+     one period, so add -2*pi per period crossed (over-coupled only -- an
+     under-coupled ring returns to where it started every period).           */
+  const acc=(det)=>{ const k=Math.round(det/(2*PI)), loc=det-2*PI*k;
+    return psi(loc,d.r,d.a) - (d.r<=d.a ? 2*PI*k : 0); };
+  /* Resonances sit where the detuning is a multiple of 2*pi. A high-finesse
+     linewidth can be under 0.1% of a 3-FSR window, so a uniform grid simply
+     steps over the dips: build a coarse grid PLUS a fine cluster on each
+     resonance, then sort. */
+  const fwnm=nm/d.F;
+  let xs=[];
+  for(let i=0;i<=1600;i++) xs.push(lam-half+2*half*i/1600);
+  /* resonances satisfy det = 2*pi*k, i.e. lambda_k = lam + nm*u - k*nm */
+  const u=(S.phi + d.detOffset)/(2*PI);
+  const kLo=Math.floor(u - half/nm) - 1;
+  const kHi=Math.ceil(u + half/nm) + 1;
+  for(let k=kLo;k<=kHi;k++){
+    const lk=lam + nm*u - k*nm;
+    if(lk<lam-half-nm || lk>lam+half+nm) continue;
+    const wdt=Math.max(fwnm*20, 2*half/1600);
+    for(let j=0;j<=500;j++) xs.push(lk-wdt/2 + wdt*j/500);
+  }
+  xs=xs.filter(v=>v>=lam-half && v<=lam+half).sort((p,q)=>p-q);
+  let lo=1e9, hi=-1e9;
+  const amp=[], ph=[];
+  for(const l of xs){
+    const det=-2*PI*(l-lam)/nm + S.phi + d.detOffset;  /* longer lam -> lower phi */
+    amp.push(Tring(det,d.r,d.a));
+    const y=acc(det); ph.push(y); lo=Math.min(lo,y); hi=Math.max(hi,y);
+  }
+  if(hi-lo<1){ const c=(hi+lo)/2; lo=c-1; hi=c+1; }
+  const pad=(hi-lo)*0.08; lo-=pad; hi+=pad;
+  const yt=[]; for(let k=Math.ceil(lo/PI);k<=Math.floor(hi/PI);k++){
+    if(yt.length<7) yt.push({v:k*PI,l:(k===0?"0":(k===1?"π":(k===-1?"−π":k+"π")))}); }
+  const A=Axes(g,w,h,{x0:lam-half,x1:lam+half,y0:0,y1:1.06,y2:[lo,hi],r:50,
+    xticks:[{v:lam-nm,l:(lam-nm).toFixed(1)},{v:lam,l:lam.toFixed(1)},
+            {v:lam+nm,l:(lam+nm).toFixed(1)}],
+    yticks:[{v:0,l:"0"},{v:.5,l:"0.5"},{v:1,l:"1.0"}], y2ticks:yt});
+  line(g, xs.map((l,i)=>[A.X(l),A.Y2(ph[i])]), css("--"+d.reg), 2.4);
+  line(g, xs.map((l,i)=>[A.X(l),A.Y(amp[i])]), css("--muted"), 1.7);
+  /* free spectral range, measured between two resonances */
+  const lamNear=lam + nm*(u-Math.round(u));   /* resonance nearest lambda0 */
+  const yA=h-A.m.b-14;
+  line(g,[[A.X(lamNear),yA],[A.X(lamNear+nm),yA]],css("--accent"),1.4);
+  [0,nm].forEach(o=>line(g,[[A.X(lamNear+o),yA-4],[A.X(lamNear+o),yA+4]],
+                         css("--accent"),1.4));
+  label(g,A.X(lamNear+nm/2),yA-9,"FSR "+nm.toFixed(2)+" nm",css("--accent"),"center");
+  /* linewidth of that same resonance */
+  const fw=nm/d.F;
+  line(g,[[A.X(lamNear-fw/2),A.Y(0.5)],[A.X(lamNear+fw/2),A.Y(0.5)]],css("--under"),2);
+  label(g,A.X(lamNear)+ (A.X(lamNear+fw/2)-A.X(lamNear)) + 6, A.Y(0.5),
+        "FWHM "+(fw*1000).toFixed(0)+" pm",css("--under"));
+  document.getElementById("rs-note").textContent =
+    NP+" FSR · linewidth "+(fw*1000).toFixed(0)+" pm · "
+    +(d.FSRhz/d.F/1e9).toFixed(1)+" GHz";
+  document.getElementById("rs-wind").textContent = d.r<=d.a
+    ? "phase steps 2π at every resonance → "+(NP*2)+"π across the window"
+    : "phase returns to where it started at every resonance";
+}
+
+function drawLocus(d){
+  const cv=document.getElementById("p-locus"); const {g,w,h}=setupCanvas(cv);
+  const R=Math.min(w,h)/2-22, cx=w/2, cy=h/2, K=R/1.15;
+  g.save(); g.strokeStyle=css("--grid"); g.lineWidth=1; g.setLineDash([3,3]);
+  g.beginPath(); g.arc(cx,cy,K,0,7); g.stroke(); g.restore();
+  g.save(); g.strokeStyle=css("--axis"); g.lineWidth=1;
+  g.beginPath(); g.moveTo(cx-R-8,cy); g.lineTo(cx+R+8,cy);
+  g.moveTo(cx,cy-R-8); g.lineTo(cx,cy+R+8); g.stroke(); g.restore();
+  const pts=[];
+  const NL=6000;
+  for(let i=0;i<=NL;i++){ const p=-PI+2*PI*i/NL, t=tRing(p,d.r,d.a);
+    pts.push([cx+t[0]*K, cy-t[1]*K]); }
+  line(g,pts,css("--"+d.reg),2.4);
+  const t0=tRing(0,d.r,d.a);
+  dot(g,cx+t0[0]*K,cy-t0[1]*K,css("--"+d.reg),4.5);
+  label(g,cx+t0[0]*K+7,cy-t0[1]*K-9,"φ=0",css("--"+d.reg));
+  /* the origin is the whole question */
+  g.save(); g.strokeStyle=css("--ink"); g.lineWidth=1.8;
+  g.beginPath(); g.moveTo(cx-6,cy); g.lineTo(cx+6,cy);
+  g.moveTo(cx,cy-6); g.lineTo(cx,cy+6); g.stroke(); g.restore();
+  const tp=tRing(S.phi,d.r,d.a);
+  line(g,[[cx,cy],[cx+tp[0]*K,cy-tp[1]*K]],css("--accent"),1.8);
+  dot(g,cx+tp[0]*K,cy-tp[1]*K,css("--accent"),4);
+  label(g,cx+K+14,cy+11,"Re",css("--muted"),"center");
+  label(g,cx+13,cy-K-9,"Im",css("--muted"),"center");
+  document.getElementById("lg-wind").textContent =
+    d.reg==="under" ? "winding 0 — origin outside — phase bounded below π/2"
+    : d.reg==="crit" ? "circle passes through the origin — π jump at zero transmission"
+    : "winding 1 — origin enclosed — phase runs through a full 2π";
+}
+
+function drawTransfer(d){
+  const cv=document.getElementById("p-transfer"); const {g,w,h}=setupCanvas(cv);
+  const span = d.phi0!==null ? Math.min(PI, 2.4*d.phi0) : PI;
+  const A=Axes(g,w,h,{x0:-span,x1:span,y0:0,y1:1.08,r:16,
+    xticks:[{v:-span,l:(-span).toFixed(2)},{v:0,l:"0"},{v:span,l:span.toFixed(2)}],
+    yticks:[{v:0,l:"0"},{v:.5,l:"0.5"},{v:1,l:"1.0"}]});
+  const bar=[],cro=[],pl=[];
+  for(let i=0;i<=800;i++){ const p=-span+2*span*i/800, P=ports(p,S,d);
+    bar.push([A.X(p),A.Y(P[0])]); cro.push([A.X(p),A.Y(P[1])]);
+    pl.push([A.X(p),A.Y(plainMZI(2*p))]); }
+  line(g,pl,css("--muted"),1.5,[4,3]);
+  line(g,cro,css("--under"),1.8);
+  line(g,bar,css("--over"),2.6);
+  if(d.phi0!==null && S.topo==="pp"){
+    g.save(); g.fillStyle=css("--accent"); g.globalAlpha=.10;
+    g.fillRect(A.X(0),A.m.t,A.X(d.phi0)-A.X(0),h-A.m.b-A.m.t); g.restore();
+    label(g,(A.X(0)+A.X(d.phi0))/2,A.m.t+10,"drive 0→φ₀",css("--accent"),"center");
+  }
+  const P=ports(S.phi,S,d), x=A.X(S.phi);
+  line(g,[[x,A.m.t],[x,h-A.m.b]],css("--ink"),1.4);
+  dot(g,x,A.Y(P[0]),css("--over"),4.5); dot(g,x,A.Y(P[1]),css("--under"),4);
+  label(g,w-A.m.r-6,h-A.m.b-10,"applied ring phase φ [rad]",css("--muted"),"right");
+}
+
+function drawSpec(d){
+  const cv=document.getElementById("p-spec"); const {g,w,h}=setupCanvas(cv);
+  const nm=d.FSRnm, lam=S.lam0*1e9;
+  const A=Axes(g,w,h,{x0:lam-1.5*nm,x1:lam+1.5*nm,y0:0,y1:1.08,r:16,
+    xticks:[{v:lam-nm,l:(lam-nm).toFixed(1)},{v:lam,l:lam.toFixed(1)},
+            {v:lam+nm,l:(lam+nm).toFixed(1)}],
+    yticks:[{v:0,l:"0"},{v:.5,l:"0.5"},{v:1,l:"1.0"}]});
+  const bar=[],cro=[];
+  for(let i=0;i<=1200;i++){
+    const l=lam-1.5*nm+3*nm*i/1200;
+    const det=-2*PI*(l-lam)/nm + d.detOffset;  /* one FSR per nm span */
+    const P=ports(det+S.phi,S,d);
+    bar.push([A.X(l),A.Y(P[0])]); cro.push([A.X(l),A.Y(P[1])]); }
+  line(g,cro,css("--under"),1.8); line(g,bar,css("--over"),2.4);
+  label(g,w-A.m.r-6,h-A.m.b-10,"wavelength [nm]",css("--muted"),"right");
+  document.getElementById("spec-note").textContent =
+    "FSR "+nm.toFixed(2)+" nm · "+(d.FSRhz/1e9).toFixed(0)+" GHz";
+}
+
+function drawAmPm(d){
+  const cv=document.getElementById("p-ampm"); const {g,w,h}=setupCanvas(cv);
+  const span=Math.min(PI, d.phi0!==null?6*d.phi0:1.5);
+  let mx=1; for(let i=0;i<=400;i++){ const p=-span+2*span*i/400;
+    mx=Math.max(mx,Math.abs(dpsi(p,d.r,d.a))); }
+  const A=Axes(g,w,h,{x0:-span,x1:span,y0:0,y1:1.05,y2:[0,mx*1.08],r:52,
+    xticks:[{v:-span,l:(-span).toFixed(2)},{v:0,l:"0"},{v:span,l:span.toFixed(2)}],
+    yticks:[{v:0,l:"0"},{v:.5,l:"0.5"},{v:1,l:"1"}],
+    y2ticks:[{v:0,l:"0"},{v:mx,l:mx.toFixed(0)+"×"}]});
+  const am=[],en=[], eps=1e-5;
+  for(let i=0;i<=800;i++){ const p=-span+2*span*i/800;
+    const dl=(Math.log(Tring(p+eps,d.r,d.a))-Math.log(Tring(p-eps,d.r,d.a)))/(4*eps);
+    const dp=Math.abs(dpsi(p,d.r,d.a));
+    am.push([A.X(p),A.Y(Math.abs(dl)/(Math.abs(dl)+dp+1e-30))]);
+    en.push([A.X(p),A.Y2(dp)]); }
+  line(g,en,css("--over"),1.8,[5,3]);
+  line(g,am,css("--under"),2.4);
+  const x=A.X(S.phi); line(g,[[x,A.m.t],[x,h-A.m.b]],css("--ink"),1.4);
+  label(g,A.m.l+6,A.m.t+10,"0 = pure phase modulation",css("--muted"));
+}
+
+function drawDesign(d){
+  const cv=document.getElementById("p-design"); const {g,w,h}=setupCanvas(cv);
+  const rs=[],Es=[],ILs=[];
+  for(let i=0;i<=260;i++){ const r=0.30+(d.a-0.001-0.30)*i/260;
+    if(r<=0.05) continue;
+    const p0=findPhi0(r,d.a); if(p0===null) continue;
+    rs.push(r); Es.push(PI/(2*p0)); ILs.push(-10*Math.log10(Tring(p0,r,d.a))); }
+  if(!rs.length) return;
+  const eMax=Math.max(...Es.filter(v=>isFinite(v)&&v<1e4));
+  const A=Axes(g,w,h,{x0:0.30,x1:1.0,y0:0,y1:Math.log10(Math.max(eMax,10))*1.05,
+    y2:[0,6],r:44,
+    xticks:[{v:.4,l:"0.4"},{v:.6,l:"0.6"},{v:.8,l:"0.8"},{v:1,l:"1.0"}],
+    yticks:[{v:0,l:"1×"},{v:1,l:"10×"},{v:2,l:"100×"}],
+    y2ticks:[{v:0,l:"0"},{v:3,l:"3 dB"},{v:6,l:"6 dB"}]});
+  const eP=[],iP=[];
+  rs.forEach((r,i)=>{ eP.push([A.X(r),A.Y(Math.log10(Math.max(Es[i],1)))]);
+    iP.push([A.X(r),A.Y2(Math.min(ILs[i],6))]); });
+  line(g,iP,css("--under"),1.8,[5,3]);
+  line(g,eP,css("--over"),2.4);
+  const xc=A.X(d.a);
+  line(g,[[xc,A.m.t],[xc,h-A.m.b]],css("--crit"),1.8,[4,3]);
+  label(g,xc-5,A.m.t+10,"critical  r=α",css("--crit"),"right");
+  if(d.phi0!==null){ const x=A.X(d.r);
+    line(g,[[x,A.m.t],[x,h-A.m.b]],css("--ink"),1.4);
+    dot(g,x,A.Y(Math.log10(Math.max(d.E,1))),css("--over"),4.5);
+    dot(g,x,A.Y2(Math.min(d.IL,6)),css("--under"),4); }
+  label(g,A.m.l+6,h-A.m.b-10,"self-coupling r",css("--muted"));
+}
+
+/* ------------------------------ schematic ------------------------------ */
+function schematic(d){
+  const pp=S.topo==="pp", rc="var(--"+d.reg+")";
+  const RR=34, CLR=11;                       /* ring radius, ring-to-arm clearance */
+  const yT = pp?132:120, yB = pp?192:180;
+  const H  = pp? yB+RR+CLR+RR+26 : yB+46;
+  const cyT = yT-RR-CLR, cyB = yB+RR+CLR;
+  const ring=(cx,cy,lab,tickY)=>`
+    <circle cx="${cx}" cy="${cy}" r="${RR}" fill="none" stroke="${rc}" stroke-width="5"/>
+    <text x="${cx}" y="${cy+4}" text-anchor="middle" class="s-ring">${lab}</text>
+    <line x1="${cx-24}" y1="${tickY}" x2="${cx+24}" y2="${tickY}"
+          stroke="var(--accent)" stroke-width="2.5"/>`;
+  document.getElementById("schem").innerHTML = `
+  <svg viewBox="0 0 720 ${H}" role="img"
+       aria-label="Ring-assisted Mach-Zehnder interferometer schematic">
+    <style>
+      .wg{stroke:var(--ink-2);stroke-width:5;fill:none;stroke-linecap:round}
+      .cpl{fill:var(--raised);stroke:var(--ink-2);stroke-width:2}
+      .s-lab{font:500 11px "IBM Plex Sans Condensed",sans-serif;fill:var(--muted)}
+      .s-port{font:500 12px "IBM Plex Mono",monospace;fill:var(--ink-2)}
+      .s-ring{font:600 11px "IBM Plex Mono",monospace;fill:${rc}}
+      .s-hot{font:600 11.5px "IBM Plex Mono",monospace;fill:var(--accent)}
+    </style>
+    <path class="wg" d="M20 ${yT} H150"/><path class="wg" d="M20 ${yB} H150"/>
+    <rect class="cpl" x="150" y="${yT-14}" width="26" height="${yB-yT+28}" rx="5"/>
+    <path class="wg" d="M176 ${yT} H544"/><path class="wg" d="M176 ${yB} H544"/>
+    <rect class="cpl" x="544" y="${yT-14}" width="26" height="${yB-yT+28}" rx="5"/>
+    <path class="wg" d="M570 ${yT} H700"/><path class="wg" d="M570 ${yB} H700"/>
+    ${ring(360, cyT, pp ? "α, +φ" : "α, φ", yT-5)}
+    ${pp ? ring(360, cyB, "α, −φ", yB+5)
+         : `<text x="360" y="${yB+28}" text-anchor="middle" class="s-lab">reference arm   A·e^(jθ)</text>`}
+    <text x="163" y="${yT-22}" text-anchor="middle" class="s-lab">3 dB</text>
+    <text x="557" y="${yT-22}" text-anchor="middle" class="s-lab">3 dB</text>
+    <text x="20"  y="${yT-14}" class="s-port">E_in</text>
+    <text x="700" y="${yT-14}" text-anchor="end" class="s-port">bar</text>
+    <text x="700" y="${yB+22}" text-anchor="end" class="s-port">cross</text>
+    <text x="196" y="${cyT-6}"  class="s-hot">r = ${d.r.toFixed(3)}</text>
+    <text x="196" y="${cyT+12}" class="s-hot">κ² = ${d.kappa2.toFixed(3)}</text>
+    <text x="196" y="${cyT+30}" class="s-hot">α = ${d.a.toFixed(4)}</text>
+  </svg>`;
+  document.getElementById("schem-title").textContent =
+    pp ? "Push–pull — TWO rings, one per arm, driven in opposition"
+       : "Single ring — ONE ring in the upper arm, passive reference below";
+  document.getElementById("schem-note").textContent =
+    pp ? "arms balanced by construction → chirp-free, extinction set by matching"
+       : "switch to Push–pull for balanced arms, zero chirp and half the drive per ring";
+}
+
+/* -------------------------------- readout ------------------------------- */
+/* NB: isFinite(null) is true in JS (null coerces to 0), so null must be
+   rejected explicitly -- otherwise an under-coupled ring (no phi0 exists)
+   throws inside stats() and leaves the whole panel showing stale values. */
+const fx=(v,n)=>(v!==null&&v!==undefined&&isFinite(v))?v.toFixed(n):"—";
+function stats(d){
+  const rows=[
+    ["α round-trip", fx(d.a,4), ""],
+    ["r / α", fx(d.ratio,3), d.reg==="over"?"over":d.reg==="under"?"under":"critical"],
+    ["κ² power", fx(d.kappa2,3), ""],
+    ["T min", fx(d.Tmin,4), ""],
+    ["FSR", fx(d.FSRnm,2), "nm"],
+    ["Mode order m", String(d.mOrder), ""],
+    ["Resonance λ", fx(d.lamRes,2), "nm"],
+    ["Finesse", fx(d.F,1), ""],
+    ["Loaded Q", isFinite(d.Q)?Math.round(d.Q).toLocaleString():"—", ""],
+    ["Photon life", fx(d.tauP*1e12,2), "ps"],
+    ["f 3dB", fx(d.f3dB/1e9,1), "GHz"],
+    ["φ₀", fx(d.phi0,4), "rad"],
+    ["Enhancement", fx(d.E,1), "×"],
+    ["Insertion loss", fx(d.IL,2), "dB"],
+    ["Extinction", fx(d.ER,1), "dB"],
+    ["Group delay", fx(d.tg*1e12,1), "ps"],
+    ["Δn per arm", isFinite(d.dneff)?(d.dneff*1e4).toFixed(2):"—", "×10⁻⁴"],
+  ];
+  document.getElementById("stats").innerHTML = rows.map(([k,v,u])=>{
+    let cls="stat";
+    if(k==="Enhancement" && d.E>=5) cls+=" good";
+    if(k==="Insertion loss" && d.IL>2) cls+=" warn";
+    if(k==="φ₀" && d.phi0===null) cls+=" warn";
+    return `<div class="${cls}"><span class="k">${k}</span>
+      <span class="v">${v}<span class="u"> ${u}</span></span></div>`;
+  }).join("");
+}
+function banner(d){
+  const el=document.getElementById("regime");
+  el.className="regime is-"+d.reg;
+  const N={over:"Over-coupled",crit:"Critically coupled",under:"Under-coupled"};
+  const W={
+    over:"Coupling beats round-trip loss. The phase winds a full 2π, so a π MZI swing is reachable.",
+    crit:"Coupling exactly balances loss. All the light is dissipated on resonance — steepest phase, zero transmission.",
+    under:"Round-trip loss beats coupling. The phase excursion is bounded below π/2 — a π swing is impossible at any drive."};
+  document.getElementById("rg-name").textContent=N[d.reg];
+  document.getElementById("rg-why").textContent=W[d.reg];
+  document.getElementById("rg-rel").textContent=
+    "r = "+d.r.toFixed(3)+"   α = "+d.a.toFixed(4)+"   r/α = "+d.ratio.toFixed(3);
+}
+
+/* --------------------------------- wire -------------------------------- */
+function render(){
+  const d=derive(S);
+  banner(d); schematic(d); stats(d);
+  drawRing(d); drawRingSpec(d); drawLocus(d); drawTransfer(d); drawSpec(d); drawAmPm(d); drawDesign(d);
+  const set=(id,t)=>document.getElementById(id).textContent=t;
+  set("v-r",S.r.toFixed(3)); set("v-loss",S.loss.toFixed(1)+" dB/cm");
+  set("v-R",S.R.toFixed(2)+" µm"); set("v-neff",S.neff.toFixed(3));
+  set("v-ng",S.ng.toFixed(2)); set("v-phi",S.phi.toFixed(3)+" rad");
+  set("v-A",S.A.toFixed(2)); set("v-th",S.th.toFixed(2));
+  set("h-r","κ² = "+d.kappa2.toFixed(3)+" · critical at r = "+d.a.toFixed(4));
+  set("h-a","α = "+d.a.toFixed(4)+"  ("+(-20*Math.log10(d.a)).toFixed(3)+" dB/round trip)");
+  set("h-trim", S.trim
+      ? "a resonance is held at λ₀ — assumes a trimmed or thermally tuned ring"
+      : "comb offset " + (d.fracOrd>=0?"+":"") + d.fracOrd.toFixed(3)
+        + " FSR · m = " + d.mOrder);
+  set("h-phi", d.phi0!==null
+      ? "φ₀ = ±"+d.phi0.toFixed(4)+" gives a full π swing"
+      : "no φ₀ exists — this ring cannot reach π");
+  document.getElementById("ref-ctls").style.display = S.topo==="pp"?"none":"grid";
+  syncControls();
+}
+
+/* Browsers restore <input> values on reload, which would leave the sliders
+   showing one thing while S (the source of truth for every number on the
+   page) holds another. Push S back out on every render so they cannot drift. */
+function syncControls(){
+  const m={"s-r":"r","s-loss":"loss","s-R":"R","s-neff":"neff",
+           "s-ng":"ng","s-phi":"phi","s-A":"A","s-th":"th"};
+  for(const id in m){ const el=document.getElementById(id);
+    if(parseFloat(el.value)!==S[m[id]]) el.value=S[m[id]]; }
+}
+const bind=(id,key,fn)=>{ const el=document.getElementById(id);
+  el.value=S[key];
+  el.addEventListener("input",()=>{ S[key]=parseFloat(el.value); (fn||render)(); }); };
+bind("s-r","r"); bind("s-loss","loss"); bind("s-R","R");
+bind("s-neff","neff"); bind("s-ng","ng"); bind("s-phi","phi");
+bind("s-A","A"); bind("s-th","th");
+
+function setTrim(v){ S.trim=v;
+  document.getElementById("trim-on").setAttribute("aria-pressed",v);
+  document.getElementById("trim-off").setAttribute("aria-pressed",!v);
+  render(); }
+document.getElementById("trim-on").onclick=()=>setTrim(true);
+document.getElementById("trim-off").onclick=()=>setTrim(false);
+
+function setTopo(t){ S.topo=t;
+  document.getElementById("topo-pp").setAttribute("aria-pressed",t==="pp");
+  document.getElementById("topo-sr").setAttribute("aria-pressed",t==="sr");
+  render(); }
+document.getElementById("topo-pp").onclick=()=>setTopo("pp");
+document.getElementById("topo-sr").onclick=()=>setTopo("sr");
+
+/* presets: r is set RELATIVE to the current alpha, so a preset stays true
+   whatever loss and radius the user has dialled in */
+document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
+  const a=alphaOf(S);
+  const p=b.dataset.preset;
+  if(p==="under") S.r=Math.min(0.999,a+(1-a)*0.55);
+  if(p==="crit")  S.r=a;
+  if(p==="over")  S.r=a*0.93;
+  if(p==="sweet"){                       /* largest r meeting ER >= 20 dB */
+    const t0=(Math.pow(10,20/20)-1)/(Math.pow(10,20/20)+1), Treq=t0*t0;
+    let lo=0.05, hi=a-1e-6;
+    for(let i=0;i<70;i++){ const m=(lo+hi)/2, p0=findPhi0(m,a);
+      (p0!==null && Tring(p0,m,a)>Treq) ? lo=m : hi=m; }
+    S.r=lo;
+  }
+  if(p==="bw"){                          /* photon-limited 30 GHz */
+    const L=Lring(S), dt=S.ng*L/C0, target=30e9;
+    const f=r=>1/(2*PI*(-dt/Math.log(r*a)/2))-target;
+    let lo=1e-4, hi=a-1e-9;
+    if(f(hi)>0) S.r=hi;
+    else { for(let i=0;i<80;i++){ const m=(lo+hi)/2; (f(m)>0)?lo=m:hi=m; }
+           S.r=(lo+hi)/2; }
+  }
+  const p0=findPhi0(S.r,alphaOf(S));
+  S.phi = p0!==null ? p0 : 0.1;
+  document.getElementById("s-r").value=S.r;
+  document.getElementById("s-phi").value=S.phi;
+  render();
+});
+
+/* open on the ER >= 20 dB design point for the default geometry */
+(function initSweet(){
+  const a=alphaOf(S), t0=(10-1)/(10+1), Treq=t0*t0;
+  let lo=0.05, hi=a-1e-6;
+  for(let i=0;i<70;i++){ const m=(lo+hi)/2, p0=findPhi0(m,a);
+    (p0!==null && Tring(p0,m,a)>Treq) ? lo=m : hi=m; }
+  S.r=lo; const p0=findPhi0(S.r,a); S.phi=p0!==null?p0:0.1;
+  document.getElementById("s-r").value=S.r;
+  document.getElementById("s-phi").value=S.phi;
+})();
+
+/* On GitHub Pages, link to the guide on github.com, which renders its maths. */
+(function guideLink(){
+  const m=/^([^.]+)\.github\.io$/.exec(location.hostname);
+  if(!m) return;
+  const repo=location.pathname.split("/").filter(x=>x && !x.endsWith(".html"))[0]
+    || location.hostname;
+  document.getElementById("guide-link").href=
+    `https://github.com/${m[1]}/${repo}/blob/HEAD/RAMZI_Bench_Guide.md`;
+})();
+
+let raf; addEventListener("resize",()=>{cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(render);});
+document.fonts&&document.fonts.ready.then(render);
+render();
+</script>
+</body>
+</html>
