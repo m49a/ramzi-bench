@@ -8,7 +8,14 @@ Move the coupling, loss, geometry and drive sliders, and the ring response,
 device spectrum, modulator transfer and figures of merit (Q, finesse,
 bandwidth, insertion loss, extinction) update live.
 
-## Quick start
+## Run it in your browser
+
+**<https://m49a.github.io/ramzi-bench/>**
+
+Nothing to install. This is the web version of the simulator, published from
+this repository with GitHub Pages.
+
+## Run it locally
 
 Download or clone this repository, then from its folder run:
 
