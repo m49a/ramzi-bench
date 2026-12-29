@@ -27,16 +27,16 @@ information at once:
 | | symbol | meaning |
 |---|---|---|
 | **magnitude** | $\lvert t\rvert$ | what fraction of the field survives. Power transmission is $T=\lvert t\rvert^{2}$. |
-| **argument** | $\arg t$ | the phase the ring adds to the light, in radians. |
+| **argument** | $\arg\ t$ | the phase the ring adds to the light, in radians. |
 
 That second one is the entire point of the device. A ring in an MZI arm is not
-being used as a filter — it is being used as a **phase shifter**, and $\arg t$
+being used as a filter — it is being used as a **phase shifter**, and $\arg\ t$
 is the phase it shifts by. The magnitude $\lvert t\rvert$ is a parasitic we
 would rather did not change at all.
 
 Writing $t$ in polar form makes the split explicit:
 
-$$t(\phi)=\lvert t(\phi)\rvert e^{j\arg t(\phi)}$$
+$$t(\phi)=\lvert t(\phi)\rvert e^{j\ \arg\ t(\phi)}$$
 
 ### 1.2 The three parameters
 
@@ -91,7 +91,7 @@ the schematic is coloured to match.
 
 This is the panel labelled **Locus of $t(\phi)$**, and it is the most
 information-dense thing in the tool. It plots $t$ on the complex plane:
-horizontal axis $\operatorname{Re} t$, vertical axis $\operatorname{Im} t$.
+horizontal axis $\mathrm{Re}\ t$, vertical axis $\mathrm{Im}\ t$.
 As $\phi$ sweeps through one free spectral range, the point $t(\phi)$ traces a
 closed curve.
 
@@ -130,10 +130,10 @@ teal arrow the tool draws for the current operating point.
 - Its **length** is $\lvert t\rvert$, the amplitude transmission.
   Square it for power: $T=\lvert t\rvert^{2}$.
 - Its **angle** from the positive real axis, measured counter-clockwise, is
-  $\arg t$ — the phase the ring imposes.
+  $\arg\ t$ — the phase the ring imposes.
 
-$$\arg t=\operatorname{atan2}\big(\operatorname{Im}t,~\operatorname{Re}t\big),
-\qquad \lvert t\rvert=\sqrt{(\operatorname{Re}t)^{2}+(\operatorname{Im}t)^{2}}$$
+$$\arg\ t=\mathrm{atan2}\big(\mathrm{Im}\ t,\ \mathrm{Re}\ t\big),
+\qquad \lvert t\rvert=\sqrt{(\mathrm{Re}\ t)^{2}+(\mathrm{Im}\ t)^{2}}$$
 
 Everything about the phase response is a statement about **how that arrow
 swings** as $\phi$ advances. The origin is the pivot. This is why the origin —
@@ -141,7 +141,7 @@ drawn as a small cross — is the most important point on the plot, even though
 nothing is ever plotted there.
 
 > The tool's *Ring amplitude and phase* panel plots the **excess** phase
-> $\psi(\phi)=\arg t(\phi)-\arg t(0)$, i.e. referenced to the on-resonance
+> $\psi(\phi)=\arg\ t(\phi)-\arg\ t(0)$, i.e. referenced to the on-resonance
 > value, so the curve passes through zero at $\phi=0$. That is a constant
 > offset only; the shape and the total swing are the same.
 
@@ -174,7 +174,7 @@ attained** — the arrow cannot avoid pointing in any given direction. And
 because the curve is closed and simple with the origin inside, going once
 around rotates the arrow by exactly one full turn:
 
-$$\oint d\left(\arg t\right)=2\pi$$
+$$\oint d\left(\arg\ t\right)=2\pi$$
 
 This integer is the **winding number**. It is $1$ here and $0$ in Case 1, and
 being an integer it is immune to small errors — which is why the tool reports
@@ -183,7 +183,7 @@ it.
 **Case 3 — the origin lies on the circle** ($\rho=x_c$).
 
 At exactly one detuning, $t=0$. There the arrow has zero length and no defined
-direction: $\arg t$ jumps discontinuously by $\pi$. This is critical coupling —
+direction: $\arg\ t$ jumps discontinuously by $\pi$. This is critical coupling —
 the phase does move by $\pi$, but only at the one wavelength where no light
 comes out at all.
 
@@ -249,7 +249,7 @@ $\lvert A\rvert e^{\pm j\Psi}$ with the *same* magnitude. The output field is
 then
 
 $$E_{\text{bar}}=\tfrac{1}{2}\left(t(\phi)-t(-\phi)\right)=j\lvert t\rvert\sin\Psi,
-\qquad \Psi\equiv\arg t(\phi)$$
+\qquad \Psi\equiv\arg\ t(\phi)$$
 
 which gives three exact results at once:
 
@@ -299,7 +299,7 @@ A round trip holds $n_{\text{eff}}L/\lambda_0$ wavelengths. Only the
 **fractional** part matters — a whole extra wavelength just moves you to the
 next longitudinal mode — and that fraction *is* the detuning at $\lambda_0$:
 
-$$m=\operatorname{round}\left(\frac{n_{\text{eff}}L}{\lambda_0}\right),
+$$m=\mathrm{round}\left(\frac{n_{\text{eff}}L}{\lambda_0}\right),
 \qquad
 \text{frac}=\frac{n_{\text{eff}}L}{\lambda_0}-m,
 \qquad
@@ -413,7 +413,7 @@ small wobbles.
 
 Section 2 in full. The dotted circle is the unit circle (for scale), the cross
 is the origin, and the teal arrow is the current operating point — length
-$\lvert t\rvert$, angle $\arg t$. The caption states the winding number.
+$\lvert t\rvert$, angle $\arg\ t$. The caption states the winding number.
 
 ### 6.4 Modulator transfer
 
