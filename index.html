@@ -173,7 +173,7 @@ footer code{font-family:"IBM Plex Mono",monospace;font-size:11px}
     </div>
     <div class="ctl">
       <span class="name">Propagation loss</span><span class="val" id="v-loss"></span>
-      <input type="range" autocomplete="off" id="s-loss" min="0.2" max="20" step="0.1">
+      <input type="range" autocomplete="off" id="s-loss" min="0.2" max="100" step="0.1">
       <span class="hint" id="h-a"></span>
     </div>
   </div>
@@ -838,7 +838,7 @@ document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
   if(p==="over")  S.r=a*0.93;
   if(p==="sweet"){                       /* largest r meeting ER >= 20 dB */
     const t0=(Math.pow(10,20/20)-1)/(Math.pow(10,20/20)+1), Treq=t0*t0;
-    let lo=0.05, hi=a-1e-6;
+    let lo=0.4, hi=a-1e-6;               /* slider minimum: very lossy rings miss 20 dB */
     for(let i=0;i<70;i++){ const m=(lo+hi)/2, p0=findPhi0(m,a);
       (p0!==null && Tring(p0,m,a)>Treq) ? lo=m : hi=m; }
     S.r=lo;
@@ -846,7 +846,7 @@ document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
   if(p==="bw"){                          /* photon-limited 30 GHz */
     const L=Lring(S), dt=S.ng*L/C0, target=30e9;
     const f=r=>1/(2*PI*(-dt/Math.log(r*a)/2))-target;
-    let lo=1e-4, hi=a-1e-9;
+    let lo=1e-4, hi=0.999;   /* high loss can need r > a: under-coupled */
     if(f(hi)>0) S.r=hi;
     else { for(let i=0;i<80;i++){ const m=(lo+hi)/2; (f(m)>0)?lo=m:hi=m; }
            S.r=(lo+hi)/2; }

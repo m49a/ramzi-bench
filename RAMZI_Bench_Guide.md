@@ -274,7 +274,7 @@ T_{\text{cross}}=\tfrac{1}{4}\left\lvert t(\phi)+A e^{j\theta}\right\rvert^{2}$$
 | control | range | effect |
 |---|---|---|
 | **Self-coupling $r$** | 0.400 – 0.999 | The single most important knob. Everything below $\alpha$ is over-coupled, everything above is under-coupled. The hint line tells you where critical coupling currently sits. |
-| **Propagation loss** | 0.2 – 20 dB/cm | Sets $\alpha$ through the waveguide loss. |
+| **Propagation loss** | 0.2 – 100 dB/cm | Sets $\alpha$ through the waveguide loss. |
 
 Loss in dB/cm converts to the field loss coefficient $g$ and then to $\alpha$:
 
@@ -457,8 +457,8 @@ together as $r\to\alpha$: **there is no free lunch at critical coupling.**
 | **Under-coupled** | $r$ above $\alpha$ — watch four readouts go to “—”. |
 | **Critical** | $r=\alpha$ exactly. |
 | **Over-coupled** | $r$ comfortably below $\alpha$. |
-| **Sweet spot** | The largest $r$ still meeting ER $\ge20$ dB — the design rule. |
-| **Design for 30 GHz** | Solves $f_{3dB}=30$ GHz for $r$: a bandwidth-first design. |
+| **Sweet spot** | The largest $r$ still meeting ER $\ge20$ dB — the design rule. If the ring is too lossy to reach 20 dB, $r$ stops at 0.400. |
+| **Design for 30 GHz** | Solves $f_{3dB}=30$ GHz for $r$: a bandwidth-first design. At high loss this can land under-coupled, where a $\pi$ swing is impossible. If loss alone keeps the bandwidth above 30 GHz, $r$ stops at 0.999. |
 
 Presets set $r$ **relative to the current $\alpha$**, so they stay meaningful
 whatever loss and radius you have dialled in, and they move $\phi$ to $\phi_0$
